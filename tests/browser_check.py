@@ -6,7 +6,7 @@ Set CHROME=/path/to/chrome to use an installed browser instead.
 """
 import asyncio, json, os, pathlib
 from playwright.async_api import async_playwright
-URL = (pathlib.Path(__file__).resolve().parent.parent / 'index.html').as_uri()
+URL = os.environ.get('GATECRAFT_URL') or (pathlib.Path(__file__).resolve().parent.parent / 'index.html').as_uri()
 LAUNCH = {'args': ['--no-sandbox', '--allow-file-access-from-files']}
 if os.environ.get('CHROME'): LAUNCH['executable_path'] = os.environ['CHROME']
 async def main():
@@ -25,7 +25,10 @@ async def main():
             X,Y = await cell_xy(x,y); await pg.mouse.click(X,Y)
         async def pin(id): await pg.locator(f'[data-pin="{id}"] .pin-hit').click(force=True)
         st = lambda: ev("({gates:[...GC.app.state.circuit.gates.keys()], wires:[...GC.app.state.circuit.wires.values()].map(w=>w.from+'>'+w.to), tick:GC.app.state.tick, mode:GC.app.ui.mode, status:document.getElementById('status').textContent})")
-        ok = lambda c,m: print(('PASS ' if c else 'FAIL ')+m)
+        def ok(condition, message):
+            if not condition:
+                raise AssertionError(message)
+            print('PASS ' + message)
 
         # --- half adder first-10-seconds
         await pg.locator('[data-id="g2"] .gate-hit').click(force=True)   # flip B
@@ -140,16 +143,18 @@ async def main():
         stale = {"version":1,"nextId":6,"gates":[{"id":"g1","type":"TOGGLE","x":2,"y":3,"value":0},{"id":"g2","type":"NOT","x":6,"y":3},{"id":"g3","type":"LED","x":10,"y":3}],"wires":[{"id":"w4","from":"g1:out","to":"g2:in0"},{"id":"w92","from":"g2:out","to":"g3:in0"}]}
         e,o = await imp(json.dumps(stale)); ok(not o and not e,'valid import closes dialog')
         await place('AND',14,8); ok((await st())['gates'][-1]=='g93','new gate id after stale counter: '+(await st())['gates'][-1])
-        # file input path
-        await pg.click('[data-action="import"]'); await pg.set_input_files('#import-file', {'name':'x.json','mimeType':'application/json','buffer':json.dumps(stale).encode()}); await pg.wait_for_timeout(150)
-        ok('"w92"' in await pg.input_value('#import-text'),'file chooser fills the text'); await pg.click('#import-load')
-        # storage blocked
-        ctx2 = await b.new_context(viewport={'width':1280,'height':800}); pg2 = await ctx2.new_page(); e2=[]
-        pg2.on('pageerror', lambda e: e2.append(str(e))); pg2.on('console', lambda m: e2.append(m.text) if m.type=='error' else None)
-        await pg2.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}})")
-        await pg2.goto(URL); await pg2.wait_for_timeout(900)
-        w = await pg2.evaluate("[document.getElementById('storage-warning').hidden, GC.app.state.circuit.gates.size]"); await pg2.click('#btn-step')
-        ok(w==[False,6] and not e2,'usable with storage blocked, warning shown '+str(w)+str(e2))
-        print('console errors:', errs)
+        await place('OR', 20, 12)
+        ok(await ev("Array.from(GC.app.state.circuit.gates.values()).some(g => g.type === 'OR')"), 'OR placed on the board')
+        await pg.click('[data-action="import"]')
+        await pg.set_input_files('#import-file', {'name':d.suggested_filename, 'mimeType':'application/json', 'buffer':(await d.path()).read_bytes()})
+        await pg.wait_for_function("document.getElementById('import-text').value.includes('snapshot')")
+        await pg.click('#import-load')
+        ok(await ev(q) == [1, 0] and (await st())['tick'] == 3, 'downloaded file restores latch outputs and tick')
+        await pg.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}})")
+        await pg.reload()
+        await pg.click('#btn-step')
+        w = await ev("[document.getElementById('storage-warning').hidden, GC.app.state.circuit.gates.size, GC.app.state.tick]")
+        ok(w == [False, 6, 1], 'blocked storage shows warning and allows a tick: ' + str(w))
+        ok(not errs, 'browser console and page errors: ' + str(errs))
         await b.close()
 asyncio.run(main())
