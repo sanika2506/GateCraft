@@ -16,6 +16,8 @@ Plain HTML, CSS and JavaScript with one layered SVG. No libraries, no build step
 
 [Open the live simulator](https://sanika2506.github.io/GateCraft/) · [Open GateCraft in CodeSandbox](https://codesandbox.io/p/sandbox/582w4w)
 
+The live simulator includes Half adder, SR latch, and Oscillator presets. The CodeSandbox editor is viewable without signing in; its preview may fail to start.
+
 ## Run it
 
 Open `index.html` in a browser. That is the whole setup.
