@@ -215,6 +215,7 @@
 
     if ((key === 'Delete' || key === 'Backspace') && ui.selected) { app.deleteSelection(); e.preventDefault(); return; }
 
+    if (app.benchActive && !app.benchActive()) return;
     if (key >= '1' && key <= String(PALETTE.length)) { app.pickPart(PALETTE[Number(key) - 1], true); e.preventDefault(); return; }
     // Space belongs to whichever real control has focus; elsewhere it runs the clock
     if (key === ' ' && !on('button, a, summary, [role="button"]')) { app.toggleRun(); e.preventDefault(); return; }

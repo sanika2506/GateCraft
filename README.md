@@ -4,15 +4,17 @@ A digital logic simulator that runs from one HTML file. Place gates on a fixed g
 
 Plain HTML, CSS and JavaScript with one layered SVG. No libraries, no build step.
 
-![The editor with the half adder loaded and the XOR gate selected](docs/editor-half-adder.png)
+![The landing page hero: a logic gate drawn as a cloud of points](docs/landing.png)
+
+![The simulator with the half adder loaded and the XOR gate selected](docs/editor-half-adder.png)
 
 | SR latch holding a bit while the clock runs | A bad file is rejected and the board is left alone |
 | --- | --- |
 | ![SR latch running](docs/latch-running.png) | ![Import dialog listing validation errors](docs/import-rejected.png) |
 
-![Carbon theme with the oscillator running](docs/oscillator-carbon.png)
+![Day theme with the oscillator running](docs/oscillator-day.png)
 
-[Open the live simulator](https://sanika2506.github.io/GateCraft/) · [Open GateCraft in CodeSandbox](https://codesandbox.io/p/sandbox/g36kwp)
+[Open the live simulator](https://sanika2506.github.io/GateCraft/) · [Open GateCraft in CodeSandbox](https://codesandbox.io/p/sandbox/582w4w)
 
 ## Run it
 
@@ -30,12 +32,14 @@ node tests/core.test.js
 
 | Region | What it does |
 | --- | --- |
-| Masthead | Sheet name, part and wire counts, autosave time, the three examples, Export, Import, Clear, and the Paper / Carbon theme switch. |
+| Landing sections | Hero, a ticker, four numbers, a feature grid, the engine explained in three steps, three circuits to load, the parts table and an FAQ. |
+| Simulator toolbar | Sheet name, part and wire counts, autosave time, the three examples, Export, Import, Clear, and the Night / Day theme switch. |
 | Parts rail | AND, OR, NOT, XOR, NOR, Switch (toggle input) and Lamp (LED output). |
 | Board | 30 × 18 cells at 40 px, one SVG with separate layers for grid, wires, gates and overlays. |
 | Inspector | **Readout** lists every switch and lamp with its value. **Selection** shows the selected gate's truth table with the live row highlighted. **Trace** draws the last 48 ticks as square waves. |
 | Transport | Run / Pause, Step, tick speed from 50 to 1,000 ms, the tick counter and a status line. |
-| Field notes | Below the bench: how a tick works, the parts list, three circuits to try and the key list. |
+
+The simulator sits in the second section of the page. The number, Space and S shortcuts act only while it is on screen, so Space still scrolls the rest of the page.
 
 HIGH and LOW never depend on colour alone. A HIGH wire is a solid heavy line, a LOW wire is a thin dashed one, and every pin, lamp and readout row prints its value as a digit.
 
@@ -50,7 +54,7 @@ HIGH and LOW never depend on colour alone. A HIGH wire is a solid heavy line, a 
 | Wire | Click one pin, then a pin of the other direction | `Tab` to a pin, `Enter`, `Tab` to the other pin, `Enter` |
 | Cancel a wire or placement | Click empty space | `Esc` |
 | Remove a wire | Click it | Focus it, `Enter` or `Delete` |
-| Remove a part | Select it, then the blue × or "Remove part" | Select it, `Delete` or `Backspace` |
+| Remove a part | Select it, then the orange × or "Remove part" | Select it, `Delete` or `Backspace` |
 | Run or pause | Run button | `Space` |
 | Step one tick | Step button | `S` |
 
@@ -60,8 +64,8 @@ Wiring rules: input-to-input and output-to-output are refused with a reason show
 
 ```
 gatecraft/
-├── index.html        Page shell, accessible controls, SVG board, dialogs, field notes
-├── style.css         Themes, layout, signal styles, motion and reduced motion
+├── index.html        Landing page, the simulator markup, dialogs
+├── style.css         Tokens and themes, simulator styles, landing styles, motion, responsive
 ├── js/
 │   ├── model.js      Gate definitions, IDs, derived pins and every edit operation
 │   ├── engine.js     stepSimulation, the two buffers, switch updates and the clock
@@ -69,8 +73,9 @@ gatecraft/
 │   ├── interact.js   Pointer, touch and keyboard control of the board
 │   ├── storage.js    Version 1 JSON: serialize, validate, load, autosave, download
 │   ├── presets.js    Half adder, SR latch and oscillator as version 1 JSON
-│   └── main.js       The app object, control bindings and start-up
-├── fonts/            Archivo, IBM Plex Mono, Newsreader (SIL Open Font License)
+│   ├── main.js       The app object, control bindings and start-up
+│   └── site.js       Landing page motion only. The simulator runs without it
+├── fonts/            Unbounded, Geist, Geist Mono, Instrument Serif (SIL Open Font License)
 ├── tests/            core.test.js (Node) and browser_check.py (headless Chrome)
 ├── docs/             Screenshots used in this file
 ├── README.md
@@ -231,13 +236,25 @@ The saved counter is used only if it is already higher. A file that contains `w9
 
 `node tests/core.test.js` runs 14 checks on the model, engine and storage: the AND truth table, the wiring rules, gate deletion, the half adder, the latch trace in both gate orders, the latch reset, the oscillator, a 200-gate ring, the single timer, snapshot round-trip, ten kinds of bad file and the stale counter.
 
-`tests/browser_check.py` drives the real page in headless Chrome. It builds an AND circuit by clicking, checks all four input pairs, drags a switch without flipping it, moves the gate, deletes it with a wire preview attached, steps the latch, runs the oscillator at 50 ms, alternates Run, Pause and Step, reloads to restore the autosave, exports, imports bad and good files, and loads the page with local storage blocked. It reports any console error. A separate pass built and deleted an AND circuit using only the keyboard, and checked that no animation runs under reduced motion.
+`tests/browser_check.py` drives the real page in headless Chrome. It builds an AND circuit by clicking, checks all four input pairs, drags a switch without flipping it, moves the gate, deletes it with a wire preview attached, steps the latch, runs the oscillator at 50 ms, alternates Run, Pause and Step, reloads to restore the autosave, exports, imports bad and good files, and loads the page with local storage blocked. It reports any console error. It also checks that the shortcuts stay quiet while the simulator is scrolled off screen. A separate pass built and deleted an AND circuit using only the keyboard.
 
 ## Design
 
-The brief proposed a cyberpunk lab. This build changes the theme to an engineering datasheet you can operate: paper, ink, one signal colour (vermilion for HIGH) and a cobalt pen for selection and wiring. Square corners, hairline rules, zone labels around the sheet like a drawing, and a mono label system. There are no glows, gradients or glass panels.
+The page is a near-black studio layout with one lime signal colour and an orange heat accent, a wide display face (Unbounded) against a serif italic (Instrument Serif), hairline cells and a rounded frame around the live simulator. A Day theme inverts it to paper and ink. The reference for the layout was a dark AI-ops landing page on Dribbble: big headline crossed by a central visual, a row of numbers, a bordered feature grid, three steps and an FAQ. Nothing was copied from it. The hero visual here is a logic gate drawn as about 2,800 points on a canvas, with a signal sweeping through it.
 
-Motion is tied to events on the board: a plotter line draws a preset in from left to right, a HIGH wire draws itself from its source and splits at junctions, a lamp throws one ring on a rising edge, a placed part settles in 120 ms, and the marker in Fig. 1 follows the real clock. With reduced motion switched on, none of these run and the values still read from line pattern and digits.
+Motion on the landing page (`js/site.js`):
+
+- a counting loader that lifts away, then letters of the headline rise one by one
+- the particle gate morphs through AND, OR, XOR, NOR and NOT and leans toward the pointer
+- labels resolve out of a run of 0s and 1s, numbers count up, headings slide up line by line
+- sections blur in on scroll, the ticker skews with scroll speed, a progress bar tracks the page
+- a cursor ring, magnetic buttons and a spotlight that follows the pointer across the feature cards
+- small loops in the feature cards: two buffers swapping, a bit circling a latch, square waves, JSON typing, keys pressing
+- the simulator frame opens up as it scrolls in, and the Read / Evaluate / Commit marker follows the real clock
+
+Motion in the simulator: a plotter line draws a preset in from left to right, a HIGH wire draws itself from its source and splits at junctions, a lamp throws one ring on a rising edge, and a placed part settles in 120 ms.
+
+With reduced motion switched on, none of these run, the loader is skipped and the values still read from line pattern and digits.
 
 ## Decisions taken
 
@@ -247,7 +264,7 @@ Motion is tied to events on the board: a plotter line draws a preset in from lef
 | SR latch | NOR added to the palette, two gates, seeded at (0, 1). |
 | Saved state | Optional snapshot of tick and logic outputs. Restores paused. |
 | Occupied input | Keeps its wire and explains how to remove it. |
-| Theme | Datasheet look in Paper and Carbon, replacing the cyberpunk proposal. |
+| Theme | Near-black with a lime signal in Night and Day versions, replacing the cyberpunk proposal. |
 
 ## Known limitations
 

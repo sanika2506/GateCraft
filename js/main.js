@@ -334,16 +334,15 @@
 
   // ── theme ───────────────────────────────────────────────────────────────
   function syncTheme() {
-    const theme = document.documentElement.getAttribute('data-theme') === 'carbon' ? 'carbon' : 'paper';
-    $('theme-name').textContent = theme === 'carbon' ? 'Carbon' : 'Paper';
+    $('theme-name').textContent = document.documentElement.getAttribute('data-theme') === 'day' ? 'Day' : 'Night';
   }
   function toggleTheme() {
-    const next = document.documentElement.getAttribute('data-theme') === 'carbon' ? 'paper' : 'carbon';
+    const next = document.documentElement.getAttribute('data-theme') === 'day' ? 'night' : 'day';
     document.documentElement.classList.add('theme-fade');
     document.documentElement.setAttribute('data-theme', next);
     try { localStorage.setItem('gatecraft.theme', next); } catch (err) { /* storage blocked */ }
     syncTheme();
-    setTimeout(() => document.documentElement.classList.remove('theme-fade'), 320);
+    setTimeout(() => document.documentElement.classList.remove('theme-fade'), 380);
   }
 
   // ── small pieces of page furniture ──────────────────────────────────────
@@ -469,6 +468,14 @@
     bindDialogs();
     bindReveals();
     syncTheme();
+
+    // Global shortcuts (1-7, Space, S) only act while the simulator is on screen,
+    // so Space still scrolls the rest of the page.
+    let benchSeen = true;
+    if ('IntersectionObserver' in root) {
+      new IntersectionObserver((entries) => { benchSeen = entries[0].isIntersecting; }, { threshold: 0.3 }).observe($('stage'));
+    }
+    app.benchActive = () => benchSeen || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#bench'));
 
     app.storageOK = storage.storageAvailable();
     $('storage-warning').hidden = app.storageOK;

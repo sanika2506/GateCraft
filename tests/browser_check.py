@@ -17,8 +17,10 @@ async def main():
         errs=[]
         pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error','warning') else None)
         pg.on('pageerror', lambda e: errs.append('PAGEERROR '+str(e)))
-        await pg.goto(URL); await pg.wait_for_timeout(1200)
+        await pg.goto(URL); await pg.wait_for_timeout(1800)
         ev = pg.evaluate
+        to_bench = lambda: pg.evaluate("document.getElementById('bench').scrollIntoView({behavior:'instant'})")
+        await to_bench(); await pg.wait_for_timeout(400)
         async def cell_xy(cx, cy):  # board px → client
             return await ev("""([x,y])=>{const s=document.getElementById('board');const p=s.createSVGPoint();p.x=x;p.y=y;const q=p.matrixTransform(s.getScreenCTM());return [q.x,q.y]}""",[cx,cy])
         async def click_board(x,y):
@@ -116,11 +118,15 @@ async def main():
         await ev("()=>{const s=document.getElementById('speed'); s.value=1000; s.dispatchEvent(new Event('input',{bubbles:true}))}"); await pg.wait_for_timeout(150)
         ok(not await ev("GC.app.clock.running"),'changing speed while paused stays paused')
 
+        await pg.evaluate("window.scrollTo({top:0,behavior:'instant'})"); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.activeElement.blur()"); t=(await st())['tick']; await pg.keyboard.press('s'); await pg.keyboard.press('1')
+        s_=await st(); ok(s_['tick']==t and s_['mode']=='idle','shortcuts stay quiet while the bench is off screen')
+        await to_bench(); await pg.wait_for_timeout(400)
         # --- checkpoint 3
         await pg.click('.presets [data-preset="sr-latch"]'); await pg.wait_for_timeout(200)
         await pg.locator('[data-id="g2"] .gate-hit').click(force=True); await pg.click('#btn-step'); await pg.click('#btn-step')
         await pg.locator('[data-id="g2"] .gate-hit').click(force=True); await pg.click('#btn-step')
-        await pg.reload(); await pg.wait_for_timeout(600)
+        await pg.reload(); await pg.wait_for_timeout(1800); await to_bench(); await pg.wait_for_timeout(400)
         s=await ev("[GC.app.state.pinState.get('g3:out'),GC.app.state.pinState.get('g4:out'),GC.app.state.tick,GC.app.clock.running,document.getElementById('status').textContent]")
         ok(s[:4]==[1,0,3,False],'autosave restored latch bit, paused: '+str(s))
         await pg.click('[data-action="export"]'); txt = await pg.input_value('#export-text'); data=json.loads(txt)
@@ -155,6 +161,17 @@ async def main():
         await pg.click('#btn-step')
         w = await ev("[document.getElementById('storage-warning').hidden, GC.app.state.circuit.gates.size, GC.app.state.tick]")
         ok(w == [False, 6, 1], 'blocked storage shows warning and allows a tick: ' + str(w))
+        await pg.set_viewport_size({'width': 390, 'height': 844})
+        await pg.emulate_media(reduced_motion='reduce')
+        await pg.reload()
+        await pg.click('#lp-menu-btn')
+        await pg.click('#lp-menu a[href="#faq"]')
+        ok(await pg.get_attribute('#lp-menu-btn', 'aria-expanded') == 'false', 'mobile navigation closes after selecting FAQ')
+        faq = pg.get_by_role('button', name='Where is my circuit saved?')
+        await faq.click()
+        ok(await faq.get_attribute('aria-expanded') == 'true', 'mobile FAQ expands')
+        await pg.click('[data-action="theme"]')
+        ok(await pg.get_attribute('html', 'data-theme') == 'day', 'mobile bench switches to day theme')
         ok(not errs, 'browser console and page errors: ' + str(errs))
         await b.close()
 asyncio.run(main())

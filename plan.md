@@ -8,7 +8,7 @@ GateCraft Lite, 400 points across three checkpoints. Each phase ends with a chec
 | 2 | SVG grid, parts rail and editing: place, move, wire, reject, cancel, delete (`render.js`, `interact.js`). | Build, move, rewire and delete an AND circuit by hand. | Done |
 | 3 | Run, Pause, Step and speed, with visible state on wires, pins and lamps. | One gate delay per tick, one live timer, Step adds exactly one. | Done |
 | 4 | Version 1 JSON, validation, autosave, clearing and three presets (`storage.js`, `presets.js`). | Valid and invalid files, reload, stale ID counter. | Done |
-| 5 | Datasheet theme in Paper and Carbon, motion, responsive layout. | Half adder at 50 ms and 1,000 ms, a 390 px screen, reduced motion. | Done |
+| 5 | Landing page, Night and Day themes, motion, responsive layout. | Half adder at 50 ms and 1,000 ms, a 390 px screen, reduced motion. | Done |
 | 6 | README with both questions answered, screenshots, release checks. | Fresh browser session, no console errors. | Done |
 
 ## Checkpoint map
