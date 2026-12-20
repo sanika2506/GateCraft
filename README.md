@@ -12,7 +12,7 @@ Plain HTML, CSS and JavaScript with one layered SVG. No libraries, no build step
 
 ![Carbon theme with the oscillator running](docs/oscillator-carbon.png)
 
-[Open the live simulator](https://sanika2506.github.io/GateCraft/) · [Open the repository in CodeSandbox](https://codesandbox.io/p/github/sanika2506/GateCraft/main)
+[Open the live simulator](https://sanika2506.github.io/GateCraft/) · [Open GateCraft in CodeSandbox](https://codesandbox.io/p/sandbox/g36kwp)
 
 ## Run it
 
