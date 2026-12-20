@@ -14,9 +14,9 @@ Plain HTML, CSS and JavaScript with one layered SVG. No libraries, no build step
 
 ![Day theme with the oscillator running](docs/oscillator-day.png)
 
-[Open the live simulator](https://sanika2506.github.io/GateCraft/) · [Open GateCraft in CodeSandbox](https://codesandbox.io/p/sandbox/582w4w)
+[Open the live simulator](https://sanika2506.github.io/GateCraft/) · [Open GateCraft in CodeSandbox](https://codesandbox.io/p/sandbox/r2ll5y)
 
-The live simulator includes Half adder, SR latch, and Oscillator presets. The CodeSandbox editor is viewable without signing in; its preview may fail to start.
+The CodeSandbox editor opens the simulator in its Preview panel without signing in. Use the Half adder, SR latch, and Oscillator buttons above the board to load the three presets.
 
 ## Run it
 
