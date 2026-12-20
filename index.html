@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GateCraft Lite — Digital Logic Simulator</title>
+<meta name="claude:search" content="GateCraft Lite is a digital logic simulator in the browser. Place AND, OR, NOT, XOR and NOR gates, switches and lamps on a grid, wire them, then run or single-step a tick clock to watch signals move through a half adder, an SR latch or an oscillator. It looks like a drafting sheet or engineering datasheet, with a paper and a dark theme. Also called a logic gate sandbox or circuit workbench.">
+<meta name="description" content="Wire logic gates on a drafting sheet, flip a switch and step the clock one tick at a time. Vanilla HTML, CSS and JavaScript.">
+<meta name="color-scheme" content="light dark">
+<script>
+  // Set the theme before first paint. Stored choice first, then the system setting.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('gatecraft.theme'); } catch (e) {}
+    if (t !== 'paper' && t !== 'carbon') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'carbon' : 'paper';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#board">Skip to the board</a>
+
+<div class="bench" id="bench">
+
+  <header class="mast">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 4h10a10 10 0 0 1 0 20H3z"/><circle cx="24.5" cy="14" r="2.5"/></svg>
+      <h1 class="wordmark"><b>Gate</b><span>Craft</span></h1>
+      <span class="edition">Lite</span>
+    </div>
+
+    <dl class="titleblock" aria-label="Sheet details">
+      <div class="tb-sheet"><dt>Sheet</dt><dd id="sheet-name">Untitled</dd></div>
+      <div><dt>Parts</dt><dd id="stat-parts">00</dd></div>
+      <div><dt>Wires</dt><dd id="stat-wires">00</dd></div>
+      <div class="tb-saved"><dt>Autosave</dt><dd id="save-state">waiting</dd></div>
+    </dl>
+
+    <nav class="mast-actions" aria-label="Circuit">
+      <div class="group presets" role="group" aria-label="Load an example">
+        <span class="micro">Examples</span>
+        <button type="button" class="link" data-preset="half-adder"><i>01</i>Half adder</button>
+        <button type="button" class="link" data-preset="sr-latch"><i>02</i>SR latch</button>
+        <button type="button" class="link" data-preset="oscillator"><i>03</i>Oscillator</button>
+      </div>
+      <div class="group file" role="group" aria-label="File">
+        <button type="button" class="link" data-action="export">Export</button>
+        <button type="button" class="link" data-action="import">Import</button>
+        <button type="button" class="link" data-action="clear">Clear</button>
+      </div>
+      <button type="button" class="theme-switch" data-action="theme" aria-label="Switch between paper and carbon theme">
+        <span class="theme-chip" aria-hidden="true"></span><span id="theme-name">Paper</span>
+      </button>
+    </nav>
+  </header>
+
+  <aside class="rail" id="rail" aria-label="Parts">
+    <h2 class="micro rail-title">Parts</h2>
+    <div class="parts" id="parts"></div>
+    <a class="rail-notes" href="#notes"><span>Notes</span><svg viewBox="0 0 10 14" aria-hidden="true"><path d="M5 0v12M1 8l4 4 4-4"/></svg></a>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="board-scroll" id="board-scroll">
+      <svg id="board" viewBox="-28 -24 1252 768" role="group" aria-label="Circuit board, 30 columns by 18 rows" tabindex="-1" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <pattern id="gc-dots" width="40" height="40" patternUnits="userSpaceOnUse" x="-20" y="-20"><circle cx="20" cy="20" r="1.2"/></pattern>
+          <pattern id="gc-marks" width="200" height="200" patternUnits="userSpaceOnUse" x="-100" y="-100"><path d="M96 100h8M100 96v8"/></pattern>
+        </defs>
+        <g id="layer-grid"></g>
+        <g id="layer-wires"></g>
+        <g id="layer-gates"></g>
+        <g id="layer-overlay"></g>
+      </svg>
+    </div>
+    <p class="empty-hint" id="empty-hint">An empty sheet. Pick a part on the left and click a cell, or load an example above.</p>
+    <p class="storage-warning" id="storage-warning" hidden>This browser is blocking local storage, so the board will not autosave. Use Export to keep your work.</p>
+  </main>
+
+  <aside class="side" aria-label="Inspector">
+    <section class="panel">
+      <h2 class="micro"><i>A</i>Readout</h2>
+      <p class="equation" id="equation" hidden></p>
+      <ul class="io-list" id="io-list"></ul>
+    </section>
+    <section class="panel">
+      <h2 class="micro"><i>B</i>Selection</h2>
+      <div class="selection" id="selection"></div>
+    </section>
+    <section class="panel panel-trace">
+      <h2 class="micro"><i>C</i>Trace <span class="micro-note">last 48 ticks</span></h2>
+      <svg id="trace" class="trace" role="img" aria-label="Recent switch and lamp values drawn as square waves"></svg>
+      <p class="quiet" id="trace-empty" hidden>Switches and lamps draw their history here.</p>
+    </section>
+  </aside>
+
+  <footer class="transport" aria-label="Simulation controls">
+    <button type="button" class="run" id="btn-run" aria-pressed="false">
+      <svg viewBox="0 0 14 14" aria-hidden="true"><path class="ico-play" d="M3 1.5v11l9-5.5z"/><path class="ico-pause" d="M2.5 1.5h3.2v11H2.5zM8.3 1.5h3.2v11H8.3z"/></svg>
+      <span id="run-label">Run</span><kbd>Space</kbd>
+    </button>
+    <button type="button" class="step" id="btn-step">
+      <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1.5v11l7-5.5zM10.5 1.5h2v11h-2z"/></svg>
+      <span>Step</span><kbd>S</kbd>
+    </button>
+    <label class="speed" for="speed">
+      <span class="micro">Tick every</span>
+      <input type="range" id="speed" min="50" max="1000" step="10" value="400">
+      <output id="speed-out" for="speed">400 ms</output>
+    </label>
+    <div class="tickbox">
+      <span class="micro">Tick</span>
+      <span class="tick" id="tick" role="img" aria-label="Tick 0"></span>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <button type="button" class="parts-toggle" id="parts-toggle" aria-expanded="false" aria-controls="rail">Parts</button>
+  </footer>
+</div>
+
+<section class="notes" id="notes" aria-labelledby="notes-title">
+  <div class="wrap">
+    <header class="notes-head">
+      <p class="micro" data-reveal>Field notes · sheet 2 of 2</p>
+      <h2 id="notes-title" class="display" data-reveal>One tick,<br><em>one gate</em><br>of delay.</h2>
+      <p class="lead" data-reveal>Every gate on the sheet reads the board as it stood when the last tick ended. Then they all write at once. A change moves one gate deeper per tick, which is why a latch takes two ticks to settle and an inverter wired to itself blinks instead of hanging the page.</p>
+    </header>
+
+    <figure class="figure" id="fig-tick" data-reveal>
+      <div class="stations">
+        <div class="station">
+          <span class="st-no">01</span>
+          <h3>Read</h3>
+          <code>pinState</code>
+          <p>Each gate takes its inputs from the committed values. A pin with no wire reads 0.</p>
+        </div>
+        <div class="station">
+          <span class="st-no">02</span>
+          <h3>Evaluate</h3>
+          <code>nextOut</code>
+          <p>Each gate is evaluated exactly once. No gate asks another gate for its answer.</p>
+        </div>
+        <div class="station">
+          <span class="st-no">03</span>
+          <h3>Commit</h3>
+          <code>nextPins → pinState</code>
+          <p>Outputs fill a fresh buffer, travel down their wires, and the buffers swap.</p>
+        </div>
+        <span class="runner" aria-hidden="true"></span>
+      </div>
+      <figcaption><b>Fig. 1</b> The two buffers. Nothing written during a tick can be read during that tick, so the order of the gates never matters. The marker follows the clock on the bench above.</figcaption>
+    </figure>
+
+    <div class="split">
+      <div class="split-text" data-reveal>
+        <h3 class="h3">Watch a bit get stored</h3>
+        <p>Load the SR latch, raise <b>SET</b>, and press Step twice. On the first tick SET forces Q̅ low, but the upper gate is still looking at the old Q̅. On the second tick it sees two zeros and Q rises. Release SET and the loop holds the bit.</p>
+        <p>To clear it, hold <b>RESET</b> for two ticks with SET low.</p>
+        <button type="button" class="btn btn-solid" data-preset="sr-latch" data-scroll="bench">Load the latch<svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h12M8 1l4 4-4 4"/></svg></button>
+      </div>
+      <div class="split-table" data-reveal>
+        <table class="sheet-table trace-table">
+          <caption class="micro">Table 1 · SR latch, seeded at Q = 0</caption>
+          <thead><tr><th>Tick</th><th>Set</th><th>Reset</th><th>Q</th><th>Q̅</th><th class="why">What happened</th></tr></thead>
+          <tbody>
+            <tr><td>0</td><td class="b1">1</td><td>0</td><td>0</td><td class="b1">1</td><td class="why">Set goes up. Outputs have not moved yet.</td></tr>
+            <tr><td>1</td><td class="b1">1</td><td>0</td><td>0</td><td>0</td><td class="why">Set forces Q̅ low.</td></tr>
+            <tr><td>2</td><td class="b1">1</td><td>0</td><td class="b1">1</td><td>0</td><td class="why">The upper gate reads two zeros. Q rises.</td></tr>
+            <tr><td>3</td><td>0</td><td>0</td><td class="b1">1</td><td>0</td><td class="why">Set released. Feedback holds the bit.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <section class="block" aria-labelledby="parts-title">
+      <header class="block-head" data-reveal>
+        <span class="block-no">02</span>
+        <h3 id="parts-title" class="h2">Parts list</h3>
+        <p>Seven parts. Logic gates cost one tick. Switches and lamps cost none.</p>
+      </header>
+      <div class="table-scroll" data-reveal>
+        <table class="sheet-table parts-table" id="parts-table">
+          <thead><tr><th>Key</th><th>Symbol</th><th>Part</th><th>Output is 1 when</th><th class="tt">00</th><th class="tt">01</th><th class="tt">10</th><th class="tt">11</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="try-title">
+      <header class="block-head" data-reveal>
+        <span class="block-no">03</span>
+        <h3 id="try-title" class="h2">Three sheets to try</h3>
+        <p>Each one loads in a click and starts paused, so you can step it.</p>
+      </header>
+      <ol class="index" data-reveal>
+        <li>
+          <button type="button" data-preset="half-adder" data-scroll="bench">
+            <span class="ix-no">01</span><span class="ix-name">Half adder</span>
+            <span class="ix-what">Flip B and step once. Sum goes dark as Carry lights: 1 + 1 = 10₂.</span>
+            <span class="ix-go">Load<svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h12M8 1l4 4-4 4"/></svg></span>
+          </button>
+        </li>
+        <li>
+          <button type="button" data-preset="sr-latch" data-scroll="bench">
+            <span class="ix-no">02</span><span class="ix-name">SR latch</span>
+            <span class="ix-what">Two NOR gates feeding each other. Raise SET, step twice, let go.</span>
+            <span class="ix-go">Load<svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h12M8 1l4 4-4 4"/></svg></span>
+          </button>
+        </li>
+        <li>
+          <button type="button" data-preset="oscillator" data-scroll="bench">
+            <span class="ix-no">03</span><span class="ix-name">Oscillator</span>
+            <span class="ix-what">One inverter looped onto itself. Press Run and drag the speed.</span>
+            <span class="ix-go">Load<svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h12M8 1l4 4-4 4"/></svg></span>
+          </button>
+        </li>
+      </ol>
+    </section>
+  </div>
+
+  <footer class="colophon">
+    <div class="wrap colophon-grid">
+      <div class="keys">
+        <h3 class="micro">Keys</h3>
+        <dl>
+          <div><dt><kbd>1</kbd>–<kbd>7</kbd></dt><dd>Pick a part</dd></div>
+          <div><dt><kbd>Enter</kbd></dt><dd>Place, flip a switch, use a pin</dd></div>
+          <div><dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd>Move the outline or the selected part</dd></div>
+          <div><dt><kbd>Del</kbd></dt><dd>Remove the selected part or wire</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Cancel a wire or a placement</dd></div>
+          <div><dt><kbd>Space</kbd></dt><dd>Run or pause</dd></div>
+          <div><dt><kbd>S</kbd></dt><dd>Step one tick</dd></div>
+          <div><dt><kbd>Tab</kbd></dt><dd>Walk through parts, pins and wires</dd></div>
+        </dl>
+      </div>
+      <div class="imprint">
+        <h3 class="micro">Imprint</h3>
+        <p>GateCraft Lite is plain HTML, CSS and JavaScript with one SVG. No libraries, no build step. Open <code>index.html</code> and it runs.</p>
+        <p>Set in Archivo, IBM Plex Mono and Newsreader, all under the SIL Open Font License.</p>
+        <a class="link back" href="#bench">Back to the bench<svg viewBox="0 0 10 14" aria-hidden="true"><path d="M5 14V2M1 6l4-4 4 4"/></svg></a>
+      </div>
+    </div>
+  </footer>
+</section>
+
+<!-- dialogs -->
+<dialog class="dialog" id="dlg-export" aria-labelledby="dlg-export-title">
+  <form method="dialog" class="dialog-body">
+    <header><span class="micro">File</span><h2 id="dlg-export-title">Export this sheet</h2></header>
+    <p>Version 1 JSON. It includes the paused tick and gate outputs, so a latch comes back remembering its bit.</p>
+    <textarea id="export-text" readonly rows="12" spellcheck="false" aria-label="Circuit JSON"></textarea>
+    <p class="dialog-msg" id="export-msg" role="status"></p>
+    <footer>
+      <button type="button" class="btn btn-solid" id="export-download">Download .json</button>
+      <button type="button" class="btn btn-line" id="export-copy">Copy JSON</button>
+      <button type="submit" class="btn btn-ghost" value="close">Close</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="dialog" id="dlg-import" aria-labelledby="dlg-import-title">
+  <form method="dialog" class="dialog-body" id="import-form">
+    <header><span class="micro">File</span><h2 id="dlg-import-title">Import a sheet</h2></header>
+    <p>Choose a <code>.json</code> file or paste its text. The current board stays as it is unless the file passes every check.</p>
+    <label class="filepick"><input type="file" id="import-file" accept=".json,application/json"><span>Choose a file</span><em id="import-filename">none chosen</em></label>
+    <textarea id="import-text" rows="9" spellcheck="false" placeholder='{ "version": 1, "gates": [ ], "wires": [ ] }' aria-label="Circuit JSON to import"></textarea>
+    <ul class="dialog-errors" id="import-errors" role="alert"></ul>
+    <footer>
+      <button type="button" class="btn btn-solid" id="import-load">Load circuit</button>
+      <button type="submit" class="btn btn-ghost" value="close">Cancel</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="dialog dialog-small" id="dlg-clear" aria-labelledby="dlg-clear-title">
+  <form method="dialog" class="dialog-body">
+    <header><span class="micro">Board</span><h2 id="dlg-clear-title">Clear the sheet?</h2></header>
+    <p>This removes every part and wire and deletes the autosave. Export first if you want to keep it.</p>
+    <footer>
+      <button type="button" class="btn btn-solid" id="clear-confirm">Clear the sheet</button>
+      <button type="submit" class="btn btn-ghost" value="close">Keep it</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- classic scripts, in dependency order -->
+<script src="js/model.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/presets.js"></script>
+<script src="js/render.js"></script>
+<script src="js/interact.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
